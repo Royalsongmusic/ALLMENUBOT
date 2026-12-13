@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Group Settings</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+        <!-- Material 3 Design -->
+        <script
+            type="module"
+            src="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.12.0/cdn/shoelace.js"
+        ></script>
+         <link
+            rel="stylesheet"
+            href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.12.0/cdn/themes/light.css"
+        />
+        <link
+            rel="stylesheet"
+            href="https://cdn.jsdelivr.net/npm/@shoelace-style/shoelace@2.12.0/cdn/themes/dark.css"
+        /> 
+        <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        />
+        <link href="style.css" rel="stylesheet" />
+    </head>
+    <body>
+        <sl-spinner
+            style="display: block; margin: 100px auto"
+            id="loading"
+        ></sl-spinner>
+
+        <div id="web-dashboard" style="display: none; max-width: 900px; margin: 0 auto; padding: 20px;">
+            <h1 class="main-title">🛡️ MeowGuardians Dashboard</h1>
+            <div class="settings-section" style="padding: 18px; margin-bottom: 18px;">
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;">
+                    <div>
+                        <h2 id="dash-bot-name" style="margin: 0 0 6px 0;">MeowGuardians</h2>
+                        <div id="dash-stats" style="opacity: 0.85; font-size: 0.95rem;">Loading live stats...</div>
+                    </div>
+                    <a id="dash-tg-link" href="https://t.me" target="_blank" style="text-decoration: none;">
+                        <sl-button variant="primary">🤖 Open in Telegram</sl-button>
+                    </a>
+                </div>
+            </div>
+            <div class="settings-section" style="padding: 18px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+                    <h3 style="margin: 0;">📚 All Modules & Commands</h3>
+                    <sl-input id="dash-search" placeholder="Search commands..." clearable style="min-width: 220px;"></sl-input>
+                </div>
+                <div id="dash-modules" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px;"></div>
+            </div>
+        </div>
+
+        <div id="main-content" style="display: none">
+            <h1 class="main-title">⚙️ Group Settings</h1>
+
+            <!-- BioMode Section -->
+            <div class="settings-section">
+                <div class="section-header" onclick="toggleSection('biomode')">
+                    <div class="section-title">
+                        <span class="section-icon">🛡️</span>
+                        <span>BioMode</span>
+                    </div>
+                    <span class="expand-icon" id="biomode-icon">▼</span>
+                </div>
+
+                <div class="section-content" id="biomode-content">
+                    <div class="section-description">
+                        <p>
+                            <strong>🛡️ BioMode</strong> monitors user bios and
+                            deletes their messages if the bio contains a URL.
+                        </p>
+                        <p class="warning">
+                            🚫 When enabled, the bot will delete messages from
+                            users who have links in their bios and warn them.
+                        </p>
+                    </div>
+
+                    <div class="control-group">
+                        <sl-switch id="biomode-switch"
+                            >Enable BioMode</sl-switch
+                        >
+                    </div>
+                </div>
+            </div>
+
+            <!-- Echo Settings Section -->
+            <div class="settings-section">
+                <div class="section-header" onclick="toggleSection('echo')">
+                    <div class="section-title">
+                        <span class="section-icon">📝</span>
+                        <span>Echo Settings</span>
+                    </div>
+                    <span class="expand-icon" id="echo-icon">▼</span>
+                </div>
+
+                <div class="section-content" id="echo-content">
+                    <div class="section-description">
+                        <p>
+                            <strong>📄 Long Mode</strong> echoes the provided
+                            text and lets you configure how the bot handles long
+                            messages.
+                        </p>
+
+                        <div class="usage-info">
+                            <p><strong>Mode Settings:</strong></p>
+                            <p>
+                                • <strong>Off</strong> – The bot will not take
+                                any action on long messages.
+                            </p>
+                            <p>
+                                • <strong>Manual</strong> – The bot deletes
+                                messages that exceed the long message limit and
+                                warns the user to resend the message within the
+                                allowed limit.
+                            </p>
+                            <p>
+                                • <strong>Automatic</strong> – The bot deletes
+                                messages that exceed the long message limit,
+                                uploads them to Telegraph, and sends the content
+                                back.
+                            </p>
+                        </div>
+
+                        <p>
+                            <strong>Long Limit:</strong> Can be set between 200
+                            and 4000 characters.
+                        </p>
+                    </div>
+
+                    <div class="control-group">
+                        <sl-select
+                            id="longmode-select"
+                            label="Long Message Mode"
+                        >
+                            <sl-option value="off">Off</sl-option>
+                            <sl-option value="manual">Manual</sl-option>
+                            <sl-option value="automatic">Automatic</sl-option>
+                        </sl-select>
+
+                        <sl-input
+                            id="longlimit-input"
+                            type="number"
+                            label="Long Message Limit (200–4000)"
+                            min="200"
+                            max="4000"
+                        ></sl-input>
+
+                        <sl-button id="save-echo-btn" variant="primary"
+                            >💾 Save Echo Settings</sl-button
+                        >
+                    </div>
+                </div>
+            </div>
+
+            <!-- Link Filter Section -->
+            <div class="settings-section">
+                <div
+                    class="section-header"
+                    onclick="toggleSection('linkfilter')"
+                >
+                    <div class="section-title">
+                        <span class="section-icon">🔗</span>
+                        <span>Link Filter</span>
+                    </div>
+                    <span class="expand-icon" id="linkfilter-icon">▼</span>
+                </div>
+
+                <div class="section-content" id="linkfilter-content">
+                    <div class="section-description">
+                        <p>
+                            <strong>🔗 LinkFilter</strong> lets admins block
+                            messages with unapproved links. The bot deletes any
+                            non-whitelisted links automatically.
+                        </p>
+
+                        <div class="usage-info">
+                            <p><strong>Mode Settings:</strong></p>
+                            <p>
+                                • <strong>On</strong> – The bot will monitor all
+                                messages. If a message contains a direct link
+                                that is not whitelisted, the bot will delete it.
+                            </p>
+                            <p>
+                                • <strong>Off</strong> – The bot will not delete
+                                any messages.
+                            </p>
+                        </div>
+
+                        <p class="warning">
+                            🚫 Messages containing links not in the allowed list
+                            will be deleted. Telegram hyperlinks (e.g.,
+                            <a href="https://www.google.com">Google</a>) are
+                            always allowed and not filtered.
+                        </p>
+                    </div>
+
+                    <div class="control-group">
+                        <sl-switch id="linkfilter-switch"
+                            >Enable Link Filter</sl-switch
+                        >
+
+                        <div class="domain-input-group">
+                            <sl-input
+                                id="allow-domain-input"
+                                placeholder="example.com"
+                                label="Add Allowed Domain"
+                            ></sl-input>
+                            <sl-button id="allow-btn" variant="primary"
+                                >Add</sl-button
+                            >
+                        </div>
+
+                        <div class="domains-list-container">
+                            <div class="domains-list-header">
+                                <span>Allowed Domains</span>
+                            </div>
+                            <div
+                                class="domains-list"
+                                id="allowed-links-list"
+                            ></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Group Protections Section -->
+            <div class="settings-section">
+                <div class="section-header" onclick="toggleSection('protections')">
+                    <div class="section-title">
+                        <span class="section-icon">🛡️</span>
+                        <span>NSFW &amp; Group Protections</span>
+                    </div>
+                    <span class="expand-icon" id="protections-icon">▼</span>
+                </div>
+
+                <div class="section-content" id="protections-content">
+                    <div class="section-description">
+                        <p>Configure AI NSFW Shield and anti-spam protection toggles for your group.</p>
+                    </div>
+                    <div class="control-group" style="display: flex; flex-direction: column; gap: 12px;">
+                        <sl-switch id="gs-nsfw_scan">🔞 Auto NSFW Scan</sl-switch>
+                        <sl-switch id="gs-nsfw_notify">📢 NSFW Removal Alert</sl-switch>
+                        <sl-switch id="gs-nsfw_admins">👑 Scan Admins for NSFW</sl-switch>
+                        <sl-switch id="gs-noforward">🚫 Block Forwarded Messages</sl-switch>
+                        <sl-switch id="gs-nophone">📞 Block Phone Numbers</sl-switch>
+                        <sl-switch id="gs-nohashtags">#️⃣ Block Hashtags</sl-switch>
+                        <sl-switch id="gs-nopromo">📣 Anti-Promo Filter</sl-switch>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script src="https://telegram.org/js/telegram-web-app.js?58"></script>
+        <script src="app.js"></script>
+    </body>
+</html>

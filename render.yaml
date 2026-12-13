@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: meowguardians-bot
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: singapore
+    healthCheckPath: /ping
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: API_ID
+        sync: false
+      - key: API_HASH
+        sync: false
+      - key: TOKEN
+        sync: false
+      - key: MONGO_DB_URI
+        sync: false
+      - key: OWNER_ID
+        sync: false
+      - key: LOGGER_ID
+        sync: false
+      - key: START_IMG_GIF
+        value: "https://files.catbox.moe/w7qaj7.jpg"
+      - key: SUPPORT_CHANNEL
+        value: "https://t.me/aashikteam"
+      - key: SUPPORT_CHAT
+        value: "https://t.me/teamaashik"
+      - key: WEB_APP_URL
+        sync: false

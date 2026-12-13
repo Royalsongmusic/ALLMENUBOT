@@ -1,0 +1,66 @@
+{
+  "name": "MeowGuardians",
+  "description": "Fast, modular Telegram Group Management Bot written in Go with a built-in Web Dashboard.",
+  "logo": "https://graph.org/file/c0e014ff34f34d1056627.png",
+  "repository": "https://github.com/TheAloneTeam/ManagementBot",
+  "keywords": [
+    "golang",
+    "telegram",
+    "bot",
+    "telegram-bot",
+    "group-management",
+    "gogram"
+  ],
+  "stack": "container",
+  "env": {
+    "API_ID": {
+      "description": "Telegram API ID from https://my.telegram.org",
+      "required": true
+    },
+    "API_HASH": {
+      "description": "Telegram API Hash from https://my.telegram.org",
+      "required": true
+    },
+    "TOKEN": {
+      "description": "Telegram Bot Token from @BotFather",
+      "required": true
+    },
+    "MONGO_DB_URI": {
+      "description": "MongoDB connection URI",
+      "required": true
+    },
+    "OWNER_ID": {
+      "description": "Space-separated Telegram User IDs of bot owners",
+      "required": true
+    },
+    "LOGGER_ID": {
+      "description": "Telegram Chat/Channel ID for bot logs (e.g. -100...)",
+      "required": true
+    },
+    "START_IMG_GIF": {
+      "description": "URL for the bot's start image or GIF",
+      "value": "https://files.catbox.moe/w7qaj7.jpg",
+      "required": false
+    },
+    "SUPPORT_CHANNEL": {
+      "description": "Support channel invite/URL",
+      "value": "https://t.me/aashikteam",
+      "required": false
+    },
+    "SUPPORT_CHAT": {
+      "description": "Support group invite/URL",
+      "value": "https://t.me/teamaashik",
+      "required": false
+    },
+    "WEB_APP_URL": {
+      "description": "Telegram Mini App / WebApp URL",
+      "required": false
+    }
+  },
+  "formation": {
+    "web": {
+      "quantity": 1,
+      "size": "basic"
+    }
+  }
+}

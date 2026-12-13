@@ -1,0 +1,37 @@
+name: Block Merge Check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  block-check:
+    name: PR Merge Blocker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for blocking labels or WIP title
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const title = (pr.title || '').toLowerCase();
+            const labels = (pr.labels || []).map(l => l.name.toLowerCase());
+            const blockedLabels = ['do-not-merge', 'blocked', 'wip', 'hold'];
+
+            if (pr.draft) {
+              core.setFailed('PR is marked as Draft.');
+              return;
+            }
+            if (title.startsWith('wip') || title.includes('[wip]') || title.includes('[do not merge]')) {
+              core.setFailed('PR title indicates Work In Progress / Do Not Merge.');
+              return;
+            }
+            const found = labels.filter(l => blockedLabels.includes(l));
+            if (found.length > 0) {
+              core.setFailed(`PR has blocking label(s): ${found.join(', ')}`);
+              return;
+            }
+            core.info('No blocking conditions detected.');
