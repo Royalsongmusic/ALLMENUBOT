@@ -1,6 +1,5 @@
 <div align="center">
 
-<img src="[https://graph.org/file/c0e014ff34f34d1056627.png](https://anubox.vercel.app/1797141148352.jpg)](https://anubox.vercel.app/1797141148352.jpg)" alt="TheAloneTeam Management Bot" width="120" />
 
 # TheAloneTeam Management Bot
 
