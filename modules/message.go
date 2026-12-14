@@ -71,7 +71,7 @@ func OnMessageFnc(m *telegram.NewMessage) error {
                 }
         }
 
-        if m.IsReply() && m.Text() != "" && !m.IsPrivate() {
+        if txt := strings.TrimSpace(m.Text()); txt != "" && !strings.HasPrefix(txt, "/") {
                 go func(msg *telegram.NewMessage) {
                         _ = handleChatbotReply(msg)
                 }(m)

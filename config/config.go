@@ -26,6 +26,10 @@ var (
 	SupportChannel string
 
 	WebAppUrl string
+
+	ChatbotApiUrl string
+	ChatbotApiKey string
+	ChatbotModel  string
 )
 
 func init() {
@@ -59,6 +63,10 @@ func init() {
 	SupportChannel = Getenv[string]("SUPPORT_CHANNEL", "https://t.me/aashikteam", nil)
 	SupportChat = Getenv[string]("SUPPORT_CHAT", "https://t.me/teamaashik", nil)
 	WebAppUrl = Getenv[string]("WEB_APP_URL", "", nil)
+
+	ChatbotApiUrl = Getenv[string]("CHATBOT_API_URL", "https://chatbot.riteshyt.in/api/chat", nil)
+	ChatbotApiKey = Getenv[string]("CHATBOT_API_KEY", "ritesh-8179b3a5da99f300be2d50e1e9789729", nil)
+	ChatbotModel = Getenv[string]("CHATBOT_MODEL", "openai", nil)
 
 	OwnerId = Getenv("OWNER_ID", "", func(key string) []int64 {
 		var ids []int64

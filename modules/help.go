@@ -7,10 +7,42 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/amarnathcjd/gogram/telegram"
 )
+
+type helpNavState struct {
+	helpPage    int
+	allCmdsPage int
+	backData    string
+}
+
+var helpNavStates sync.Map // key: "chatID:msgID" -> helpNavState
+
+func helpNavKey(chatID int64, msgID int32) string {
+	return fmt.Sprintf("%d:%d", chatID, msgID)
+}
+
+func getHelpNavState(chatID int64, msgID int32) helpNavState {
+	if val, ok := helpNavStates.Load(helpNavKey(chatID, msgID)); ok {
+		if st, valid := val.(helpNavState); valid {
+			if st.backData == "" {
+				st.backData = "start_callback"
+			}
+			return st
+		}
+	}
+	return helpNavState{backData: "start_callback"}
+}
+
+func setHelpNavState(chatID int64, msgID int32, st helpNavState) {
+	if chatID == 0 || msgID == 0 {
+		return
+	}
+	helpNavStates.Store(helpNavKey(chatID, msgID), st)
+}
 
 const (
 	helpPageSize    = 12
@@ -111,7 +143,11 @@ func getAllCommandsSorted() []CommandItem {
 	return all
 }
 
-func buildHelpKeyboard(page int, backData string) (*telegram.ReplyInlineMarkup, int, int) {
+func buildHelpKeyboard(page int, backData string, allCmdsPage ...int) (*telegram.ReplyInlineMarkup, int, int) {
+	cmdsPage := 0
+	if len(allCmdsPage) > 0 && allCmdsPage[0] >= 0 {
+		cmdsPage = allCmdsPage[0]
+	}
 	keys := make([]string, 0, len(ModulesHelp))
 	for name := range ModulesHelp {
 		keys = append(keys, name)
@@ -139,7 +175,7 @@ func buildHelpKeyboard(page int, backData string) (*telegram.ReplyInlineMarkup, 
 
 	keyboard := telegram.NewKeyboard()
 	keyboard.AddRow(
-		telegram.Button.Data("📋 All Commands (One-by-One Buttons)", "all_cmds_page:0"),
+		telegram.Button.Data("📋 All Commands (One-by-One Buttons)", fmt.Sprintf("all_cmds_page:%d", cmdsPage)),
 	)
 
 	var buttons []telegram.KeyboardButton
@@ -169,7 +205,11 @@ func buildHelpKeyboard(page int, backData string) (*telegram.ReplyInlineMarkup, 
 	return keyboard.Build(), page, totalPages
 }
 
-func buildAllCmdsKeyboard(page int) (*telegram.ReplyInlineMarkup, int, int, int) {
+func buildAllCmdsKeyboard(page int, modulesPage ...int) (*telegram.ReplyInlineMarkup, int, int, int) {
+	modPage := 0
+	if len(modulesPage) > 0 && modulesPage[0] >= 0 {
+		modPage = modulesPage[0]
+	}
 	all := getAllCommandsSorted()
 	total := len(all)
 	totalPages := (total + allCmdsPageSize - 1) / allCmdsPageSize
@@ -210,7 +250,7 @@ func buildAllCmdsKeyboard(page int) (*telegram.ReplyInlineMarkup, int, int, int)
 		)
 	}
 	keyboard.AddRow(
-		telegram.Button.Data("📦 Modules Menu", "help"),
+		telegram.Button.Data("📦 Modules Menu", fmt.Sprintf("help_page:%d", modPage)),
 		telegram.Button.Data("🗑️ Close", "close"),
 	)
 	return keyboard.Build(), page, totalPages, total
@@ -238,22 +278,32 @@ Here you'll find details for all available plugins and features.
 
 👇 Tap any module or <b>All Commands</b> below to view individual command buttons:`
 
-	_, err := m.Respond(helpText, telegram.SendOptions{
+	resp, err := m.Respond(helpText, telegram.SendOptions{
 		ReplyMarkup: markup,
 	})
+	if err == nil && resp != nil {
+		setHelpNavState(m.ChatID(), resp.ID, helpNavState{helpPage: 0, allCmdsPage: 0, backData: "close"})
+	}
 	return L(m, "Modules -> help -> grp/respond", err)
 }
 
 func allCommandsCmd(m *telegram.NewMessage) error {
 	markup, page, totalPages, total := buildAllCmdsKeyboard(0)
 	text := fmt.Sprintf("📋 <b>All Bot Commands (%d total)</b>\nPage <b>%d/%d</b> — Tap any command button for usage & details:", total, page+1, totalPages)
-	_, err := m.Respond(text, telegram.SendOptions{ReplyMarkup: markup})
+	resp, err := m.Respond(text, telegram.SendOptions{ReplyMarkup: markup})
+	if err == nil && resp != nil {
+		setHelpNavState(m.ChatID(), resp.ID, helpNavState{helpPage: 0, allCmdsPage: page, backData: "close"})
+	}
 	return err
 }
 
 func helpCB(c *telegram.CallbackQuery) error {
 	_, _ = c.Answer("")
-	markup, _, _ := buildHelpKeyboard(0, "start_callback")
+	st := getHelpNavState(c.ChatID, c.MessageID)
+	st.helpPage = 0
+	st.backData = "start_callback"
+	setHelpNavState(c.ChatID, c.MessageID, st)
+	markup, _, _ := buildHelpKeyboard(0, st.backData, st.allCmdsPage)
 	helpText := `📚 <b>Bot Command Help</b>
 
 Here you'll find details for all available plugins and features.
@@ -275,7 +325,10 @@ func helpPageCB(c *telegram.CallbackQuery) error {
 			page = p
 		}
 	}
-	markup, _, _ := buildHelpKeyboard(page, "start_callback")
+	st := getHelpNavState(c.ChatID, c.MessageID)
+	markup, normalizedPage, _ := buildHelpKeyboard(page, st.backData, st.allCmdsPage)
+	st.helpPage = normalizedPage
+	setHelpNavState(c.ChatID, c.MessageID, st)
 	helpText := `📚 <b>Bot Command Help</b>
 
 Here you'll find details for all available plugins and features.
@@ -297,7 +350,10 @@ func allCmdsPageCB(c *telegram.CallbackQuery) error {
 			page = p
 		}
 	}
-	markup, p, totalPages, total := buildAllCmdsKeyboard(page)
+	st := getHelpNavState(c.ChatID, c.MessageID)
+	markup, p, totalPages, total := buildAllCmdsKeyboard(page, st.helpPage)
+	st.allCmdsPage = p
+	setHelpNavState(c.ChatID, c.MessageID, st)
 	text := fmt.Sprintf("📋 <b>All Bot Commands (%d total)</b>\nPage <b>%d/%d</b> — Tap any command button for usage & details:", total, p+1, totalPages)
 	_, err := c.Edit(text, &telegram.SendOptions{ReplyMarkup: markup})
 	return err
@@ -305,11 +361,12 @@ func allCmdsPageCB(c *telegram.CallbackQuery) error {
 
 func helpModuleCB(c *telegram.CallbackQuery) error {
 	_, _ = c.Answer("")
+	st := getHelpNavState(c.ChatID, c.MessageID)
 	modName, mod := findModuleByCallback(string(c.Data))
 	if mod == nil {
 		keyboard := telegram.Button.Keyboard(
 			telegram.Button.Row(
-				telegram.Button.Data("⬅️ Back", "help"),
+				telegram.Button.Data("⬅️ Back", fmt.Sprintf("help_page:%d", st.helpPage)),
 			),
 		)
 		_, err := c.Edit("❌ No help found for this module.", &telegram.SendOptions{ReplyMarkup: keyboard})
@@ -331,8 +388,8 @@ func helpModuleCB(c *telegram.CallbackQuery) error {
 		}
 	}
 	keyboard.AddRow(
-		telegram.Button.Data("⬅️ Back to Modules", "help"),
-		telegram.Button.Data("📋 All Commands", "all_cmds_page:0"),
+		telegram.Button.Data("⬅️ Back to Modules", fmt.Sprintf("help_page:%d", st.helpPage)),
+		telegram.Button.Data("📋 All Commands", fmt.Sprintf("all_cmds_page:%d", st.allCmdsPage)),
 	)
 
 	_, err := c.Edit(mod.Help, &telegram.SendOptions{
@@ -343,24 +400,25 @@ func helpModuleCB(c *telegram.CallbackQuery) error {
 
 func helpCmdDetailCB(c *telegram.CallbackQuery) error {
 	_, _ = c.Answer("")
+	st := getHelpNavState(c.ChatID, c.MessageID)
 	raw := strings.TrimPrefix(string(c.Data), "help_cmd:")
 	idxSep := strings.LastIndex(raw, ":")
 	if idxSep == -1 {
-		return helpCB(c)
+		return helpPageCB(c)
 	}
 	modCB := raw[:idxSep]
 	idx, err := strconv.Atoi(raw[idxSep+1:])
 	if err != nil {
-		return helpCB(c)
+		return helpPageCB(c)
 	}
 
 	modName, mod := findModuleByCallback(modCB)
 	if mod == nil {
-		return helpCB(c)
+		return helpPageCB(c)
 	}
 	items := extractModuleCommands(modName, mod.Callback, mod.Help)
 	if idx < 0 || idx >= len(items) {
-		return helpCB(c)
+		return helpPageCB(c)
 	}
 	item := items[idx]
 	text := fmt.Sprintf(
@@ -375,8 +433,8 @@ func helpCmdDetailCB(c *telegram.CallbackQuery) error {
 		telegram.Button.Data("⬅️ Back to "+modName, mod.Callback),
 	)
 	keyboard.AddRow(
-		telegram.Button.Data("📋 All Commands", "all_cmds_page:0"),
-		telegram.Button.Data("🏠 Modules Menu", "help"),
+		telegram.Button.Data("📋 All Commands", fmt.Sprintf("all_cmds_page:%d", st.allCmdsPage)),
+		telegram.Button.Data("🏠 Modules Menu", fmt.Sprintf("help_page:%d", st.helpPage)),
 	)
 	_, editErr := c.Edit(text, &telegram.SendOptions{
 		ReplyMarkup: keyboard.Build(),
@@ -432,10 +490,10 @@ func init() {
 	)
 
 	RegisterCmd([]string{"commands", "cmds"}, "command:(commands|cmds)", allCommandsCmd)
-	RegisterHandler("callback:help_page:.*", helpPageCB)
-	RegisterHandler("callback:all_cmds_page:.*", allCmdsPageCB)
-	RegisterHandler("callback:help_cmd:.*", helpCmdDetailCB)
-	RegisterHandler("callback:help_noop", func(c *telegram.CallbackQuery) error {
+	RegisterHandler("callback:^help_page:.*$", helpPageCB)
+	RegisterHandler("callback:^all_cmds_page:.*$", allCmdsPageCB)
+	RegisterHandler("callback:^help_cmd:.*$", helpCmdDetailCB)
+	RegisterHandler("callback:^help_noop$", func(c *telegram.CallbackQuery) error {
 		_, err := c.Answer("")
 		return err
 	})

@@ -377,6 +377,7 @@ type GroupExtras struct {
 	FSubChannel string `bson:"fsub_channel"`
 	Captcha     bool   `bson:"captcha"`
 	Chatbot     bool   `bson:"chatbot"`
+	ChatbotLang string `bson:"chatbot_lang"`
 	AutoDemote  bool   `bson:"auto_demote"`
 }
 

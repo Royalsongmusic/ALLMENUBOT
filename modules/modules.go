@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"log"
+	"regexp"
 	"slices"
 
 	"github.com/amarnathcjd/gogram/telegram"
@@ -128,9 +129,9 @@ func LoadMods(c *telegram.Client) {
 	c.On("participant", botAddded)
 
 	// Callback handlers
-	c.On("callback:close", closeCB)
-	c.On("callback:help", helpCB)
-	c.On("callback:start_callback", startCB)
+	c.On("callback:^close$", closeCB)
+	c.On("callback:^help$", helpCB)
+	c.On("callback:^start_callback$", startCB)
 
 	for _, h := range handler {
 		c.On(h.Pattern, h.Handler, h.Filters...)
@@ -140,7 +141,7 @@ func LoadMods(c *telegram.Client) {
 
 func AddHelp(name, callback, help string, filters ...telegram.Filter) {
 	handler = append(handler, DeferredHandler{
-		Pattern: "callback:" + callback,
+		Pattern: "callback:^" + regexp.QuoteMeta(callback) + "$",
 		Handler: helpModuleCB,
 		Filters: filters,
 	})

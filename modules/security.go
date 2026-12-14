@@ -3,12 +3,89 @@ package modules
 import (
 	"fmt"
 	"html"
+	"slices"
 	"strings"
 
 	"github.com/amarnathcjd/gogram/telegram"
 
+	"main/config"
+	"main/config/helpers"
 	"main/database"
 )
+
+type chatbotLangOption struct {
+	Code  string
+	Label string
+}
+
+var chatbotLanguages = []chatbotLangOption{
+	{Code: "en", Label: "🇺🇸 English"},
+	{Code: "hi", Label: "🇮🇳 Hindi (हिन्दी)"},
+	{Code: "hinglish", Label: "🇮🇳 Hinglish"},
+	{Code: "ur", Label: "🇵🇰 Urdu (اردو)"},
+	{Code: "bn", Label: "🇧🇩 Bengali (বাংলা)"},
+	{Code: "pa", Label: "🇮🇳 Punjabi (ਪੰਜਾਬੀ)"},
+	{Code: "ta", Label: "🇮🇳 Tamil (தமிழ்)"},
+	{Code: "te", Label: "🇮🇳 Telugu (తెలుగు)"},
+	{Code: "es", Label: "🇪🇸 Spanish (Español)"},
+	{Code: "fr", Label: "🇫🇷 French (Français)"},
+	{Code: "de", Label: "🇩🇪 German (Deutsch)"},
+	{Code: "ar", Label: "🇸🇦 Arabic (العربية)"},
+	{Code: "ru", Label: "🇷🇺 Russian (Русский)"},
+	{Code: "id", Label: "🇮🇩 Indonesian"},
+	{Code: "ja", Label: "🇯🇵 Japanese (日本語)"},
+	{Code: "ko", Label: "🇰🇷 Korean (한국어)"},
+}
+
+func findChatbotLang(code string) (chatbotLangOption, bool) {
+	for _, opt := range chatbotLanguages {
+		if opt.Code == code {
+			return opt, true
+		}
+	}
+	return chatbotLangOption{}, false
+}
+
+func chatbotLangLabel(code string) string {
+	if opt, ok := findChatbotLang(code); ok {
+		return opt.Label
+	}
+	return "🇺🇸 English"
+}
+
+func buildChatbotLangKeyboard(selected string) *telegram.ReplyInlineMarkup {
+	if selected == "" {
+		selected = "en"
+	}
+	kb := telegram.NewKeyboard()
+	btns := make([]telegram.KeyboardButton, 0, len(chatbotLanguages))
+	for _, opt := range chatbotLanguages {
+		label := opt.Label
+		if opt.Code == selected {
+			label = "✅ " + label
+		}
+		btns = append(btns, telegram.Button.Data(label, "chatbot_lang:"+opt.Code))
+	}
+	kb.NewColumn(2, btns...)
+	kb.AddRow(telegram.Button.Data("🗑️ Close", "close"))
+	return kb.Build()
+}
+
+func chatbotLangPromptText(selected string, enabledJustNow bool) string {
+	header := "🌐 <b>Chatbot Language Settings</b>"
+	if enabledJustNow {
+		header = "🤖 <b>Chatbot Enabled!</b>"
+	}
+	return fmt.Sprintf(
+		"%s\n\n"+
+			"💬 <b>Which language would you like me to talk in?</b>\n"+
+			"<i>(Kaunsi language me baat karna hai?)</i>\n\n"+
+			"📌 <b>Current Language:</b> %s\n"+
+			"👇 Tap any language button below:",
+		header,
+		chatbotLangLabel(selected),
+	)
+}
 
 func init() {
 	AddHelp(
@@ -20,16 +97,116 @@ func init() {
 			"• <code>/fsub &lt;@channel&gt;</code> / <code>/rmfsub</code> – Force users to join a channel before chatting\n"+
 			"• <code>/captcha &lt;on/off&gt;</code> – Toggle join verification captcha\n"+
 			"• <code>/autodemote &lt;on/off&gt;</code> – Toggle auto-demote protection\n"+
-			"• <code>/chatbot &lt;on/off&gt;</code> – Toggle AI/fun chatbot replies",
+			"• <code>/chatbot &lt;on/off/lang&gt;</code> – Toggle AI/fun chatbot replies &amp; choose language",
 	)
 
 	RegisterCmd([]string{"antichannel"}, "command:antichannel", toggleExtraFieldCmd("anti_channel", "AntiChannel"))
 	RegisterCmd([]string{"antiraid"}, "command:antiraid", toggleExtraFieldCmd("anti_raid", "AntiRaid"))
 	RegisterCmd([]string{"captcha"}, "command:captcha", toggleExtraFieldCmd("captcha", "Captcha"))
 	RegisterCmd([]string{"autodemote"}, "command:autodemote", toggleExtraFieldCmd("auto_demote", "AutoDemote"))
-	RegisterCmd([]string{"chatbot"}, "command:chatbot", toggleExtraFieldCmd("chatbot", "Chatbot"))
+	RegisterCmd([]string{"chatbot"}, "command:chatbot", chatbotCmd)
 	RegisterCmd([]string{"fsub"}, "command:fsub", fsubCmd)
 	RegisterCmd([]string{"rmfsub"}, "command:rmfsub", rmfsubCmd)
+
+	RegisterHandler("callback:^chatbot_lang:.*$", chatbotLangCB)
+	RegisterHandler("callback:^chatbot_lang_menu$", chatbotLangMenuCB)
+}
+
+func isCallbackGroupAdmin(c *telegram.CallbackQuery) bool {
+	if c == nil || c.SenderID == 0 {
+		return false
+	}
+	if slices.Contains(config.OwnerId, c.SenderID) {
+		return true
+	}
+	isAdm, err := helpers.IsChatAdmin(c.Client, c.ChatID, c.SenderID)
+	return err == nil && isAdm
+}
+
+func chatbotCmd(m *telegram.NewMessage) error {
+	if !RequireGroupAdmin(m) {
+		return telegram.EndGroup
+	}
+	arg := strings.ToLower(strings.TrimSpace(m.Args()))
+	switch arg {
+	case "on":
+		_ = database.SetGroupExtraField(m.ChatID(), "chatbot", true)
+		ext := database.GetGroupExtras(m.ChatID())
+		_, _ = m.Respond(chatbotLangPromptText(ext.ChatbotLang, true), telegram.SendOptions{
+			ReplyMarkup: buildChatbotLangKeyboard(ext.ChatbotLang),
+		})
+	case "off":
+		_ = database.SetGroupExtraField(m.ChatID(), "chatbot", false)
+		_, _ = m.Respond("❌ <b>Chatbot</b> disabled.")
+	case "lang", "language":
+		ext := database.GetGroupExtras(m.ChatID())
+		_, _ = m.Respond(chatbotLangPromptText(ext.ChatbotLang, false), telegram.SendOptions{
+			ReplyMarkup: buildChatbotLangKeyboard(ext.ChatbotLang),
+		})
+	default:
+		ext := database.GetGroupExtras(m.ChatID())
+		status := "❌ Disabled"
+		if ext.Chatbot {
+			status = "✅ Enabled"
+		}
+		text := fmt.Sprintf(
+			"🤖 <b>Chatbot Settings</b>\n\n"+
+				"• <b>Status:</b> %s\n"+
+				"• <b>Language:</b> %s\n\n"+
+				"<b>Usage:</b> <code>/chatbot on</code> | <code>/chatbot off</code> | <code>/chatbot lang</code>\n\n"+
+				"👇 Select a language below:",
+			status,
+			chatbotLangLabel(ext.ChatbotLang),
+		)
+		_, _ = m.Respond(text, telegram.SendOptions{
+			ReplyMarkup: buildChatbotLangKeyboard(ext.ChatbotLang),
+		})
+	}
+	return telegram.EndGroup
+}
+
+func chatbotLangCB(c *telegram.CallbackQuery) error {
+	if !isCallbackGroupAdmin(c) {
+		_, _ = c.Answer("⚠️ Only group admins can change chatbot language!", &telegram.CallbackOptions{Alert: true})
+		return telegram.EndGroup
+	}
+	langCode := strings.TrimPrefix(string(c.Data), "chatbot_lang:")
+	opt, ok := findChatbotLang(langCode)
+	if !ok {
+		_, _ = c.Answer("⚠️ Unknown language.", &telegram.CallbackOptions{Alert: true})
+		return telegram.EndGroup
+	}
+	_ = database.SetGroupExtraField(c.ChatID, "chatbot", true)
+	_ = database.SetGroupExtraField(c.ChatID, "chatbot_lang", opt.Code)
+	_, _ = c.Answer("✅ Language set to " + opt.Label)
+
+	kb := telegram.NewKeyboard()
+	kb.AddRow(
+		telegram.Button.Data("🔄 Change Language", "chatbot_lang_menu"),
+		telegram.Button.Data("🗑️ Close", "close"),
+	)
+	text := fmt.Sprintf(
+		"✅ <b>Chatbot Language Updated!</b>\n\n"+
+			"🤖 <b>Status:</b> Enabled\n"+
+			"🌐 <b>Language:</b> %s\n\n"+
+			"💬 Reply to any of my messages in this group to chat with me!",
+		opt.Label,
+	)
+	_, err := c.Edit(text, &telegram.SendOptions{ReplyMarkup: kb.Build()})
+	return err
+}
+
+func chatbotLangMenuCB(c *telegram.CallbackQuery) error {
+	if !isCallbackGroupAdmin(c) {
+		_, _ = c.Answer("⚠️ Only group admins can change chatbot language!", &telegram.CallbackOptions{Alert: true})
+		return telegram.EndGroup
+	}
+	_, _ = c.Answer("")
+	ext := database.GetGroupExtras(c.ChatID)
+	_, err := c.Edit(chatbotLangPromptText(ext.ChatbotLang, false), &telegram.SendOptions{
+		ReplyMarkup: buildChatbotLangKeyboard(ext.ChatbotLang),
+	})
+	return err
 }
 
 func toggleExtraFieldCmd(field, label string) func(*telegram.NewMessage) error {

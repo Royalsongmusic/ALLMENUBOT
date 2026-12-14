@@ -1,9 +1,14 @@
 package modules
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/amarnathcjd/gogram/telegram"
+
+	"main/config"
 )
 
 func TestBotAddedNilBotInfoSafe(t *testing.T) {
@@ -45,5 +50,80 @@ func TestCommandSetContainsCoreCommands(t *testing.T) {
 		if _, ok := commandSet[cmd]; !ok {
 			t.Errorf("expected %s in commandSet", cmd)
 		}
+	}
+}
+
+func TestChatbotLanguagesCompleteAndLocalized(t *testing.T) {
+	if len(chatbotLanguages) < 10 {
+		t.Fatalf("expected at least 10 chatbot languages, got %d", len(chatbotLanguages))
+	}
+	for _, opt := range chatbotLanguages {
+		if cb := "chatbot_lang:" + opt.Code; len(cb) > 64 {
+			t.Errorf("callback data too long for %s: %d", opt.Code, len(cb))
+		}
+		if replies, ok := chatbotRepliesByLang[opt.Code]; !ok || len(replies) == 0 {
+			t.Errorf("missing localized replies for language %q", opt.Code)
+		}
+		if got := pickChatbotReply(opt.Code); got == "" {
+			t.Errorf("empty reply for language %q", opt.Code)
+		}
+	}
+	if got := pickChatbotReply("unknown_lang"); got == "" {
+		t.Errorf("expected fallback English reply for unknown language")
+	}
+	kb := buildChatbotLangKeyboard("hi")
+	if kb == nil || len(kb.Rows) == 0 {
+		t.Fatalf("expected non-empty chatbot language keyboard")
+	}
+}
+
+func TestHelpNavStatePreservesPages(t *testing.T) {
+	setHelpNavState(1001, 2002, helpNavState{helpPage: 2, allCmdsPage: 3, backData: "close"})
+	st := getHelpNavState(1001, 2002)
+	if st.helpPage != 2 || st.allCmdsPage != 3 || st.backData != "close" {
+		t.Fatalf("unexpected helpNavState: %+v", st)
+	}
+	def := getHelpNavState(9999, 8888)
+	if def.helpPage != 0 || def.allCmdsPage != 0 || def.backData != "start_callback" {
+		t.Fatalf("unexpected default helpNavState: %+v", def)
+	}
+}
+
+func TestFetchChatbotAPIReply(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Fatalf("expected POST, got %s", r.Method)
+		}
+		if got := r.Header.Get("Authorization"); got != "Bearer test-key" {
+			t.Fatalf("expected Bearer test-key, got %q", got)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"Main theek hoon bhai!"}}]}`))
+	}))
+	defer srv.Close()
+
+	origURL, origKey := config.ChatbotApiUrl, config.ChatbotApiKey
+	config.ChatbotApiUrl = srv.URL
+	config.ChatbotApiKey = "test-key"
+	defer func() {
+		config.ChatbotApiUrl = origURL
+		config.ChatbotApiKey = origKey
+	}()
+
+	got, err := fetchChatbotAPIReply("kaise ho?", "hinglish", srv.Client())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got != "Main theek hoon bhai!" {
+		t.Fatalf("unexpected reply: %q", got)
+	}
+
+	errSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer errSrv.Close()
+	config.ChatbotApiUrl = errSrv.URL
+	if _, err := fetchChatbotAPIReply("hi", "en", errSrv.Client()); err == nil || !strings.Contains(err.Error(), "502") {
+		t.Fatalf("expected 502 error, got %v", err)
 	}
 }
