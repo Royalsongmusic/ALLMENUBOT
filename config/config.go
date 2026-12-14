@@ -60,8 +60,8 @@ func init() {
 
 	LoggerId = Getenv("LOGGER_ID", "", parseToInt64)
 	MongoUri = Getenv[string]("MONGO_DB_URI", "", nil)
-	SupportChannel = Getenv[string]("SUPPORT_CHANNEL", "https://t.me/aashikteam", nil)
-	SupportChat = Getenv[string]("SUPPORT_CHAT", "https://t.me/teamaashik", nil)
+	SupportChannel = Getenv[string]("SUPPORT_CHANNEL", "https://t.me/ll_ROYAL_ABOUT_ll", nil)
+	SupportChat = Getenv[string]("SUPPORT_CHAT", "https://t.me/hot_dpz_stor", nil)
 	WebAppUrl = Getenv[string]("WEB_APP_URL", "", nil)
 
 	ChatbotApiUrl = Getenv[string]("CHATBOT_API_URL", "https://chatbot.riteshyt.in/api/chat", nil)
