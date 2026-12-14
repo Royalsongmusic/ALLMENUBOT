@@ -2,11 +2,11 @@
 # ✅ Active: Multi-stage Production Build
 # -----------------------------------------------
 
-FROM golang:1.24-bullseye AS builder
+FROM golang:1.25-bookworm AS builder
 WORKDIR /app
 
 COPY go.mod go.sum ./
-RUN go mod tidy
+RUN go mod download
 
 COPY . .
 
@@ -39,11 +39,11 @@ ENTRYPOINT ["/app/app"]
 # ✅ Alternative: Dev Mode (Uncomment to use)
 # -----------------------------------------------
 
-# FROM golang:1.24-bullseye
+# FROM golang:1.25-bookworm
 # WORKDIR /app
 #
 # COPY go.mod go.sum ./
-# RUN go mod tidy
+# RUN go mod download
 #
 # COPY . .
 #
