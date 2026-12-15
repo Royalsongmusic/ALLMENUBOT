@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"log"
 	"math/rand"
 	"net/http"
 	"net/url"
@@ -463,9 +464,11 @@ func fetchChatbotAPIReply(userText, lang string, client *http.Client) (string, e
 	return fetchChatbotAPIReplyWithHistory(userText, lang, "Friend", "Group", nil, client)
 }
 
-// sendChatbotTyping keeps Telegram's typing indicator visible while the AI request is running.
+// sendChatbotTyping sends Telegram's chat action and logs API failures so
+// configuration/permission problems are visible in Heroku logs.
 func sendChatbotTyping(chatID int64) {
 	if strings.TrimSpace(config.Token) == "" || chatID == 0 {
+		log.Printf("chatbot typing: missing bot token or chat id (chat_id=%d)", chatID)
 		return
 	}
 	form := url.Values{}
@@ -474,21 +477,32 @@ func sendChatbotTyping(chatID int64) {
 	req, err := http.NewRequest(http.MethodPost,
 		"https://api.telegram.org/bot"+config.Token+"/sendChatAction", strings.NewReader(form.Encode()))
 	if err != nil {
+		log.Printf("chatbot typing: create request: %v", err)
 		return
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := (&http.Client{Timeout: 4 * time.Second}).Do(req)
-	if err == nil && resp != nil {
-		resp.Body.Close()
+	resp, err := (&http.Client{Timeout: 3 * time.Second}).Do(req)
+	if err != nil {
+		log.Printf("chatbot typing: Telegram API request failed: %v", err)
+		return
+	}
+	defer resp.Body.Close()
+	body, readErr := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if readErr != nil {
+		log.Printf("chatbot typing: read Telegram response: %v", readErr)
+		return
+	}
+	if resp.StatusCode != http.StatusOK || !bytes.Contains(body, []byte(`"ok":true`)) {
+		log.Printf("chatbot typing: Telegram API rejected request (HTTP %d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
 	}
 }
 
 func startChatbotTyping(chatID int64) func() {
+	// Send immediately before the potentially slow AI request, then refresh
+	// every four seconds (Telegram typing status expires after a few seconds).
+	sendChatbotTyping(chatID)
 	stop := make(chan struct{})
-	// Never block message handling on Telegram's typing API. Send the first
-	// action asynchronously, then refresh while the chatbot API is working.
 	go func() {
-		sendChatbotTyping(chatID)
 		ticker := time.NewTicker(4 * time.Second)
 		defer ticker.Stop()
 		for {
@@ -568,8 +582,8 @@ func handleChatbotReply(m *telegram.NewMessage) error {
 		groupName = m.Chat.Title
 	}
 
-	hist := appendChatbotHistory(m.ChatID(), "user", userName+": "+text)
 	stopTyping := startChatbotTyping(m.ChatID())
+	hist := appendChatbotHistory(m.ChatID(), "user", userName+": "+text)
 	reply, apiErr := fetchChatbotAPIReplyWithHistory(text, lang, userName, groupName, hist, chatbotHTTPClient)
 	stopTyping()
 	if apiErr != nil || strings.TrimSpace(reply) == "" {
