@@ -3,6 +3,7 @@ package modules
 import (
 	"fmt"
 	"html"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -169,14 +170,26 @@ Link: <a href="%s">Link 1</a> <a href="%s">Link 2</a>`,
 			)
 			_, _ = m.Client.SendMessage(config.LoggerId, logText)
 		}
-		// Try the configured welcome image first. If Telegram cannot fetch or
-		// send the image (invalid URL, unsupported media, etc.), still send the
-		// welcome text with the same keyboard so /start never appears silent.
-		if _, err := m.RespondMedia(config.StartImage, telegram.MediaOptions{Caption: caption, ReplyMarkup: replyMarkup}); err != nil {
-			_, sendErr := m.Respond(caption, telegram.SendOptions{ReplyMarkup: replyMarkup})
-			return m.E(sendErr)
+		// Send the welcome image when START_IMG_GIF is configured. RespondMedia
+		// returns (message, error), so capture both values. If the URL is empty
+		// or Telegram cannot fetch the media, fall back to the welcome text.
+		startImage := strings.TrimSpace(config.StartImage)
+		if startImage != "" {
+			if _, mediaErr := m.RespondMedia(startImage, telegram.MediaOptions{
+				Caption:     caption,
+				ReplyMarkup: replyMarkup,
+			}); mediaErr == nil {
+				return nil
+			} else {
+				log.Printf("start welcome image failed (START_IMG_GIF): %v", mediaErr)
+			}
 		}
-		return nil
+
+		// SendOptions is passed by value (not by pointer) to Respond.
+		_, sendErr := m.Respond(caption, telegram.SendOptions{
+			ReplyMarkup: replyMarkup,
+		})
+		return m.E(sendErr)
 
 	}
 
