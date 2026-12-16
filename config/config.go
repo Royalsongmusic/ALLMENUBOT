@@ -54,18 +54,18 @@ func init() {
 
 	StartImage = Getenv[string](
 		"START_IMG_GIF",
-		"assets/welcome.jpg",
+		"https://files.catbox.moe/w7qaj7.jpg",
 		nil,
 	)
 
 	LoggerId = Getenv("LOGGER_ID", "", parseToInt64)
 	MongoUri = Getenv[string]("MONGO_DB_URI", "", nil)
-	SupportChannel = Getenv[string]("SUPPORT_CHANNEL", "https://t.me/ll_ROYAL_ABOUT_ll", nil)
-	SupportChat = Getenv[string]("SUPPORT_CHAT", "https://t.me/hot_dpz_stor", nil)
+	SupportChannel = Getenv[string]("SUPPORT_CHANNEL", "https://t.me/aashikteam", nil)
+	SupportChat = Getenv[string]("SUPPORT_CHAT", "https://t.me/teamaashik", nil)
 	WebAppUrl = Getenv[string]("WEB_APP_URL", "", nil)
 
 	ChatbotApiUrl = Getenv[string]("CHATBOT_API_URL", "https://chatbot.riteshyt.in/api/chat", nil)
-	ChatbotApiKey = Getenv[string]("CHATBOT_API_KEY", "", nil)
+	ChatbotApiKey = Getenv[string]("CHATBOT_API_KEY", "ritesh-8179b3a5da99f300be2d50e1e9789729", nil)
 	ChatbotModel = Getenv[string]("CHATBOT_MODEL", "openai", nil)
 
 	OwnerId = Getenv("OWNER_ID", "", func(key string) []int64 {
