@@ -186,10 +186,9 @@ Link: <a href="%s">Link 1</a> <a href="%s">Link 2</a>`,
 		}
 
 		// SendOptions is passed by value (not by pointer) to Respond.
-		_, sendErr := m.Respond(caption, telegram.SendOptions{
+		return m.E(m.Respond(caption, telegram.SendOptions{
 			ReplyMarkup: replyMarkup,
-		})
-		return m.E(sendErr)
+		}))
 
 	}
 
