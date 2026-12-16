@@ -171,25 +171,38 @@ Link: <a href="%s">Link 1</a> <a href="%s">Link 2</a>`,
 			)
 			_, _ = m.Client.SendMessage(config.LoggerId, logText)
 		}
-		// Prefer uploading a local welcome image. This avoids Telegram's
-		// WEBPAGE_CURL_FAILED errors when a third-party host blocks Telegram.
-		startImage := strings.TrimSpace(config.StartImage)
-		if startImage != "" {
-			opts := &telegram.MediaOptions{Caption: caption, ReplyMarkup: replyMarkup}
-			if info, statErr := os.Stat(startImage); statErr == nil && !info.IsDir() {
-				if _, mediaErr := m.Client.SendMedia(m.ChatID(), startImage, opts); mediaErr == nil {
-					return nil
-				} else {
-					log.Printf("start welcome local image failed (%s): %v", startImage, mediaErr)
-				}
-			} else if strings.HasPrefix(startImage, "https://") || strings.HasPrefix(startImage, "http://") {
+		// Try the configured welcome media first, then the built-in remote
+		// fallback. The repository's assets/welcome.jpg may be empty in some
+		// source archives, so do not treat mere file existence as a valid image.
+		opts := &telegram.MediaOptions{Caption: caption, ReplyMarkup: replyMarkup}
+		startImages := []string{
+			strings.TrimSpace(config.StartImage),
+			"https://files.catbox.moe/w7qaj7.jpg",
+		}
+		tried := make(map[string]bool)
+		for _, startImage := range startImages {
+			if startImage == "" || tried[startImage] {
+				continue
+			}
+			tried[startImage] = true
+
+			if strings.HasPrefix(startImage, "https://") || strings.HasPrefix(startImage, "http://") {
 				if _, mediaErr := m.RespondMedia(startImage, *opts); mediaErr == nil {
 					return nil
 				} else {
 					log.Printf("start welcome image URL failed (%s): %v", startImage, mediaErr)
 				}
+				continue
+			}
+
+			if info, statErr := os.Stat(startImage); statErr == nil && !info.IsDir() && info.Size() > 100 {
+				if _, mediaErr := m.Client.SendMedia(m.ChatID(), startImage, opts); mediaErr == nil {
+					return nil
+				} else {
+					log.Printf("start welcome local image failed (%s): %v", startImage, mediaErr)
+				}
 			} else {
-				log.Printf("start welcome image file not found (%s): %v", startImage, statErr)
+				log.Printf("start welcome image file is missing or empty (%s)", startImage)
 			}
 		}
 
