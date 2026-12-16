@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"log"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -175,14 +176,22 @@ Link: <a href="%s">Link 1</a> <a href="%s">Link 2</a>`,
 		// or Telegram cannot fetch the media, fall back to the welcome text.
 		startImage := strings.TrimSpace(config.StartImage)
 		if startImage != "" {
-			if _, mediaErr := m.RespondMedia(startImage, telegram.MediaOptions{
+			mediaOptions := telegram.MediaOptions{
 				Caption:     caption,
 				ReplyMarkup: replyMarkup,
-			}); mediaErr == nil {
-				return nil
-			} else {
-				log.Printf("start welcome image failed (START_IMG_GIF): %v", mediaErr)
 			}
+			var mediaErr error
+			// START_IMG_GIF may be either a Telegram-fetchable direct URL or
+			// a local image path included in the deployed Heroku slug.
+			if info, statErr := os.Stat(startImage); statErr == nil && !info.IsDir() {
+				_, mediaErr = m.Client.SendMedia(m.ChatID(), startImage, &mediaOptions)
+			} else {
+				_, mediaErr = m.RespondMedia(startImage, mediaOptions)
+			}
+			if mediaErr == nil {
+				return nil
+			}
+			log.Printf("start welcome image failed (START_IMG_GIF=%q): %v", startImage, mediaErr)
 		}
 
 		// SendOptions is passed by value (not by pointer) to Respond.
