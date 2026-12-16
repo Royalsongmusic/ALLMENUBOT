@@ -197,7 +197,7 @@ Link: <a href="%s">Link 1</a> <a href="%s">Link 2</a>`,
 		_, sendErr := m.Respond(caption, telegram.SendOptions{
 			ReplyMarkup: replyMarkup,
 		})
-		return m.E(sendErr)
+		return m.E(nil, sendErr)
 
 	}
 
