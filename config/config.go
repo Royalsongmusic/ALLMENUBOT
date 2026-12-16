@@ -54,7 +54,7 @@ func init() {
 
 	StartImage = Getenv[string](
 		"START_IMG_GIF",
-		"https://files.catbox.moe/w7qaj7.jpg",
+		"assets/welcome.jpg",
 		nil,
 	)
 
@@ -65,7 +65,7 @@ func init() {
 	WebAppUrl = Getenv[string]("WEB_APP_URL", "", nil)
 
 	ChatbotApiUrl = Getenv[string]("CHATBOT_API_URL", "https://chatbot.riteshyt.in/api/chat", nil)
-	ChatbotApiKey = Getenv[string]("CHATBOT_API_KEY", "ritesh-8179b3a5da99f300be2d50e1e9789729", nil)
+	ChatbotApiKey = Getenv[string]("CHATBOT_API_KEY", "", nil)
 	ChatbotModel = Getenv[string]("CHATBOT_MODEL", "openai", nil)
 
 	OwnerId = Getenv("OWNER_ID", "", func(key string) []int64 {
