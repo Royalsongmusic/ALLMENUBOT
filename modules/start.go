@@ -3,7 +3,6 @@ package modules
 import (
 	"fmt"
 	"html"
-	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -170,16 +169,13 @@ Link: <a href="%s">Link 1</a> <a href="%s">Link 2</a>`,
 			)
 			_, _ = m.Client.SendMessage(config.LoggerId, logText)
 		}
-		// If the configured start image is unavailable or Telegram cannot fetch it,
-		// still send the start text and buttons so /start never appears silent.
-		if strings.TrimSpace(config.StartImage) != "" {
-			if _, mediaErr := m.RespondMedia(config.StartImage, telegram.MediaOptions{Caption: caption, ReplyMarkup: replyMarkup}); mediaErr == nil {
-				return nil
-			} else {
-				log.Printf("start: media send failed, falling back to text: %v", mediaErr)
-			}
+		// Try the configured welcome image first. If Telegram cannot fetch or
+		// send the image (invalid URL, unsupported media, etc.), still send the
+		// welcome text with the same keyboard so /start never appears silent.
+		if err := m.RespondMedia(config.StartImage, telegram.MediaOptions{Caption: caption, ReplyMarkup: replyMarkup}); err != nil {
+			return m.E(m.Respond(caption, &telegram.SendOptions{ReplyMarkup: replyMarkup}))
 		}
-		return m.E(m.Respond(caption, telegram.SendOptions{ReplyMarkup: replyMarkup}))
+		return nil
 
 	}
 
