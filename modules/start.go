@@ -171,33 +171,33 @@ Link: <a href="%s">Link 1</a> <a href="%s">Link 2</a>`,
 			)
 			_, _ = m.Client.SendMessage(config.LoggerId, logText)
 		}
-		// Send the welcome image when START_IMG_GIF is configured. RespondMedia
-		// returns (message, error), so capture both values. If the URL is empty
-		// or Telegram cannot fetch the media, fall back to the welcome text.
+		// Prefer uploading a local welcome image. This avoids Telegram's
+		// WEBPAGE_CURL_FAILED errors when a third-party host blocks Telegram.
 		startImage := strings.TrimSpace(config.StartImage)
 		if startImage != "" {
-			mediaOptions := telegram.MediaOptions{
-				Caption:     caption,
-				ReplyMarkup: replyMarkup,
-			}
-			var mediaErr error
-			// START_IMG_GIF may be either a Telegram-fetchable direct URL or
-			// a local image path included in the deployed Heroku slug.
+			opts := &telegram.MediaOptions{Caption: caption, ReplyMarkup: replyMarkup}
 			if info, statErr := os.Stat(startImage); statErr == nil && !info.IsDir() {
-				_, mediaErr = m.Client.SendMedia(m.ChatID(), startImage, &mediaOptions)
+				if _, mediaErr := m.Client.SendMedia(m.ChatID(), startImage, opts); mediaErr == nil {
+					return nil
+				} else {
+					log.Printf("start welcome local image failed (%s): %v", startImage, mediaErr)
+				}
+			} else if strings.HasPrefix(startImage, "https://") || strings.HasPrefix(startImage, "http://") {
+				if _, mediaErr := m.RespondMedia(startImage, *opts); mediaErr == nil {
+					return nil
+				} else {
+					log.Printf("start welcome image URL failed (%s): %v", startImage, mediaErr)
+				}
 			} else {
-				_, mediaErr = m.RespondMedia(startImage, mediaOptions)
+				log.Printf("start welcome image file not found (%s): %v", startImage, statErr)
 			}
-			if mediaErr == nil {
-				return nil
-			}
-			log.Printf("start welcome image failed (START_IMG_GIF=%q): %v", startImage, mediaErr)
 		}
 
 		// SendOptions is passed by value (not by pointer) to Respond.
-		return m.E(m.Respond(caption, telegram.SendOptions{
+		_, sendErr := m.Respond(caption, telegram.SendOptions{
 			ReplyMarkup: replyMarkup,
-		}))
+		})
+		return m.E(sendErr)
 
 	}
 
