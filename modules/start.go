@@ -172,8 +172,9 @@ Link: <a href="%s">Link 1</a> <a href="%s">Link 2</a>`,
 		// Try the configured welcome image first. If Telegram cannot fetch or
 		// send the image (invalid URL, unsupported media, etc.), still send the
 		// welcome text with the same keyboard so /start never appears silent.
-		if err := m.RespondMedia(config.StartImage, telegram.MediaOptions{Caption: caption, ReplyMarkup: replyMarkup}); err != nil {
-			return m.E(m.Respond(caption, &telegram.SendOptions{ReplyMarkup: replyMarkup}))
+		if _, err := m.RespondMedia(config.StartImage, telegram.MediaOptions{Caption: caption, ReplyMarkup: replyMarkup}); err != nil {
+			_, sendErr := m.Respond(caption, telegram.SendOptions{ReplyMarkup: replyMarkup})
+			return m.E(sendErr)
 		}
 		return nil
 
